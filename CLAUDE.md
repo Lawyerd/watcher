@@ -2,8 +2,8 @@
 
 FANUC CNC 장비(DN Solutions DVF5000/DVF6500)를 FOCAS 라이브러리로 실시간 모니터링하는 Windows 데스크톱 앱.
 퇴근 후에도 휴대폰 브라우저로 상태를 볼 수 있게 원격 모니터링(읽기 전용 웹 페이지 + PIN 로그인, Tailscale Funnel 공개)을 내장.
-현재 버전 **v3.4** (2026-11-03 빌드·회사 NAS 배포, `main`). Python + **pywebview(WebView2)** 화면, PyInstaller로 exe + Inno Setup 설치 파일 배포.
-v3.1부터 회사 NAS의 새 버전을 확인해 앱 안에서 바로 업데이트한다 (30번).
+현재 버전 **v3.5** (`main` 코드 — 빌드·배포 전. 배포된 판은 v3.4, 2026-11-03 회사 NAS). Python + **pywebview(WebView2)** 화면, PyInstaller로 exe + Inno Setup 설치 파일 배포.
+v3.1부터 새 버전을 확인해 앱 안에서 바로 업데이트한다 (30번). **v3.5부터 배포 창구 = Nest 서버 PC** (v3.4까지는 회사 NAS — '사내 배포').
 진행 상황과 다음 할 일은 맨 아래 **'현재 상태와 다음 후보'** 참고.
 v2.4까지는 Tkinter/customtkinter 화면이었다 (Tk는 애니메이션이 초당 30장·폴링 때 끊겨서 웹 화면으로 전환, 이전 코드는 git 기록 `09b3145`).
 
@@ -16,7 +16,7 @@ v2.4까지는 Tkinter/customtkinter 화면이었다 (Tk는 애니메이션이 �
 [PC 화면 web/desktop.html] ◀─ js_api ─▶ [main.py Api]      [remote_server.py :8765] ─▶ 휴대폰 (web/phone.html)
   (pywebview 창, 0.5초마다 status 조회)   (창 조작·설정·PIN)     (PIN 로그인, Funnel로 인터넷 공개 가능)
 
-[새 버전 스레드 updater.py] ── 회사 NAS latest.json 확인(켤 때·30분) → 띠·트레이·토스트, 업데이트 시작은 js_api·트레이에서만
+[새 버전 스레드 updater.py] ── Nest 서버 PC latest.json 확인(켤 때·30분, v3.4까지 NAS) → 띠·트레이·토스트, 업데이트 시작은 js_api·트레이에서만
 ```
 
 | 파일 | 역할 |
@@ -29,8 +29,8 @@ v2.4까지는 Tkinter/customtkinter 화면이었다 (Tk는 애니메이션이 �
 | `webui.py` | `web/` 파일 읽기. 각 화면의 `/*@COMMON_CSS@*/`·`/*@COMMON_JS@*/`(+ PC는 `/*@FONTS@*/`) 자리에 공통 파일을 끼워 넣는다 |
 | `startup.py` | 윈도우 시작 시 자동 실행 (HKCU `Run` 레지스트리, exe일 때만) |
 | `screen_guard.py` | 화면 복구 (`ScreenGuard` 스레드). WebView2가 죽거나 화면이 멈추면 장비 스레드는 그대로 두고 화면만 다시 만든다 (31번) |
-| `updater.py` | 새 버전 확인·앱 안 업데이트 (`Updater` 스레드). 회사 NAS `latest.json` 확인 → 설치 파일 내려받기·해시 확인 → main이 화면 없이 설치 실행 (30번) |
-| `build.ps1`, `CNC_Watcher.spec` | 빌드 한 번에: exe(PyInstaller) + 자산 복사 + 설치 파일(Inno Setup), `-Publish`면 회사 NAS 배포(설치 파일 + `latest.json`)까지. spec은 git에 포함 |
+| `updater.py` | 새 버전 확인·앱 안 업데이트 (`Updater` 스레드). Nest 서버 PC 배포 창구 `latest.json` 확인 (v3.5부터, 이 PC 이름·판을 헤더로) → 설치 파일 내려받기·해시 확인 → main이 화면 없이 설치 실행 (30번) |
+| `build.ps1`, `CNC_Watcher.spec` | 빌드 한 번에: exe(PyInstaller) + 자산 복사 + 설치 파일(Inno Setup), `-Publish`면 서버 PC 배포 창구에 올리기(설치 파일 + `latest.json`, Nest `tools/publish_release.py`)까지, `-Nas`면 예전 회사 NAS로. spec은 git에 포함 |
 | `installer/CNC_Watcher.iss`, `installer/images.py` | 설치 마법사 스크립트(사용자 폴더 설치·업데이트·삭제, 앱 안 업데이트용 `/UPDATE=1` 모드), 마법사 그림 생성 |
 | `fanuc_logic.py` | FOCAS 통신 (`FanucMachine`). 상태/사이클타임(파라미터 6757·6758)/공구번호(PMC D0450·D0452)/알람/스핀들·축 부하(`cnc_rdspmeter`·`cnc_rdsvmeter`, 회전수 `cnc_acts`)/실행 프로그램명(`cnc_exeprgname`, 선택 없음·MDI는 "O0"→None) 읽기 |
 | `notifier.py` | 상태 전이 감지 → winotify 토스트·휴대폰 푸시(기계별 설정 `ToastPrefs`, 32번) + `logs/history_YYYY-MM-DD.csv` 가공 이력(**프로그램 한 번 = 한 줄**, 25번) + `logs/alarm_YYYY-MM-DD.csv` 알람 발생/해제 이력 기록, 짧은 가공 기준(`is_minor`, 34번), 완료 예상(`eta`, 35번) |
@@ -112,8 +112,12 @@ v2.4까지는 Tkinter/customtkinter 화면이었다 (Tk는 애니메이션이 �
     - 휴대폰 페이지는 구독의 서명 키가 PC의 지금 키와 다르면(또는 PC가 그 휴대폰을 모르면) 예전 구독을 지우고 다시 켜 달라고 안내한다. 푸시 전송 성공·대상 없음도 로그에 남긴다.
 
 ### 새 버전·앱 안 업데이트 (v3.1)
-30. **회사 NAS의 `latest.json`을 보고 앱 안에서 업데이트한다** (`updater.py`, Faxit과 같은 방식 — 사용자가 시안 A 띠 + B 업데이트 창을 고름, 2026-10-29).
-    - 확인: 켠 지 20초 뒤와 30분마다 `http://192.168.0.220:8000/watcher/latest.json`(`LATEST_URL`, 프록시 우회). 사내망 밖이면 조용히 넘어가고 같은 실패는 로그에 한 번만. **설치 마법사로 설치한 exe(옆에 `unins*.exe`)만** 확인한다 — dist 빌드 폴더·`python main.py`·자가 테스트는 안 함.
+30. **사내 배포 창구의 `latest.json`을 보고 앱 안에서 업데이트한다** (`updater.py`, Faxit과 같은 방식 — 사용자가 시안 A 띠 + B 업데이트 창을 고름, 2026-10-29).
+    - **v3.5부터 배포 창구 = Nest 서버 PC** (2026-12-07 사용자 결정 — Nest CLAUDE.md '사내 배포 창구'): `LATEST_URL = http://192.168.0.250:8100/releases/watcher/latest.json`.
+      확인할 때 `X-Nest-PC`·`X-Nest-User`·`X-Nest-App: Watcher`·`X-Nest-App-Version`(퍼센트 인코딩, `identity_headers`)을 붙인다 → Nest 웹 [설정] PC 사용자 줄에
+      'CNC Watcher v3.5' 알약, 배포 중인 판보다 낮으면 '업데이트 전'. 설정 칸은 없다 (서버 주소가 바뀌면 코드를 고쳐 새 판).
+      `file`은 매니페스트 주소 기준으로 붙이므로(urljoin) 서버가 이름만 줘도 된다. v3.4 이하는 NAS만 보므로 **v3.5는 NAS에도 한 번** 올린다(다리 판).
+    - 확인: 켠 지 20초 뒤와 30분마다 `LATEST_URL`(프록시 우회, v3.4까지 `http://192.168.0.220:8000/watcher/latest.json`). 사내망 밖이면 조용히 넘어가고 같은 실패는 로그에 한 번만. **설치 마법사로 설치한 exe(옆에 `unins*.exe`)만** 확인한다 — dist 빌드 폴더·`python main.py`·자가 테스트는 안 함.
     - `latest.json`: `version`(`v3.1`), `file`(설치 파일 이름 — 경로가 섞이면 무시), `sha256`, `size`, `date`, `notes`(바뀐 점 목록). `build.ps1 -Publish`가 설치 파일을 올리고 해시를 확인한 **뒤에** 쓴다.
     - 알림: 헤더 아래 파란 띠([업데이트] → 업데이트 창, [나중에] → 다음에 켤 때까지 숨김), 토스트 한 번(🔔와 무관), 트레이 메뉴 '업데이트 (vX)'(누르면 창을 띄우고 업데이트 창을 연다). 최소화 모드에서는 띠를 숨긴다.
     - **가공 중이면** 업데이트 창에 경고 + [가공 끝나면 업데이트](기본). 기준은 `Poller.busy_names()` — 연결된 장비 중 notifier의 가공(job)이 아직 리셋 전인 것. 가공 중에 앱이 꺼지면 그 가공 한 줄의 시작 시각이 다시 켠 시각으로 틀어진다(25번).
@@ -174,7 +178,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 powershell -ExecutionPolicy Bypass -File build.ps1 -Publish -Notes "바뀐 점1;바뀐 점2"
 ```
 
-- 위는 빌드만, 아래는 빌드 + 회사 NAS 배포('사내 배포' 참고). 이미 만든 설치 파일을 올리기만 할 때는 `-PublishOnly`.
+- 위는 빌드만, 아래는 빌드 + 서버 PC 배포 창구에 올리기('사내 배포' 참고). 이미 만든 설치 파일을 올리기만 할 때는 `-PublishOnly`. 예전 회사 NAS로는 `-Nas`(다리 판 한 번).
 
 - `build.ps1`이 하는 일: `pyinstaller CNC_Watcher.spec --noconfirm` → `dll/ icons/ fonts/ machines.json`을 `dist\CNC_Watcher\`에 복사 → `installer/images.py`(마법사 그림) → Inno Setup으로 **`dist\CNC_Watcher_Setup_v<버전>.exe`**. 버전은 `main.py`의 `VERSION`에서 읽는다.
 - **설치 마법사** (`installer/CNC_Watcher.iss`, Inno Setup 6 — 이 PC에는 `%LOCALAPPDATA%\Programs\Inno Setup 6`에 설치돼 있음):
@@ -199,10 +203,20 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Publish -Notes "바뀐 점1;
 - 이 PC(공장 PC)는 2026-10-29까지 `dist\CNC_Watcher\`의 exe를 직접 실행해서 빌드 전에 종료가 필요했다. v3.1부터는 NAS의 설치 마법사로 설치해서 쓰기로 함 — 그러면 dist는 빌드 전용이 되어 앱을 끄지 않고 빌드할 수 있고, 이 PC도 앱 안 업데이트를 받는다(dist 실행본은 새 버전 확인을 안 함).
 - **빌드가 끝나도 Claude가 exe를 실행하지 말 것** — 사용자에게 바로 가기로 켜고 📡를 다시 켜 달라고 한다 (29번).
 
-### 사내 배포 (회사 NAS)
+### 사내 배포 (Nest 서버 PC — v3.5부터. v3.4까지는 회사 NAS)
 
-- 사용자가 "서버에 배포해줘"라고 하면 회사 NAS(ipTIME ipDISK, **Z: 드라이브**)의 **`Z:\VOL1\releases\watcher\`**에 설치 파일을 올리는 것이다. 같은 폴더가 사내 웹(Apache)으로 `http://192.168.0.220:8000/watcher/`에 공개된다.
-- **`build.ps1 -Publish -Notes "바뀐 점1;바뀐 점2"`가 전부 한다**: 설치 파일 복사 → NAS 쪽 해시 비교 → `latest.json` 쓰기(바뀐 점은 `;`로 나눔, 앱의 띠·업데이트 창에 나옴) → 사내 웹에서 다시 읽어 버전·해시 확인. 켜져 있는 v3.1 이상 앱은 30분 안에 알림을 띄운다(30번).
+- **2026-12-07 사용자 결정**: 배포 창구를 회사 NAS에서 **Nest 서버 PC**(`http://192.168.0.250:8100/releases/watcher/`, 서버 PC 폴더 `C:\Nest\releases\watcher\`)로 옮긴다.
+  NAS에는 **더 안 올린다** — v3.4 이하가 서버 PC로 넘어오게 하는 다리 판 v3.5만 NAS에도 한 번. 자세한 것은 Nest CLAUDE.md '사내 배포 창구'.
+- 사용자가 "서버에 배포해줘"라고 하면 **`build.ps1 -Publish -Notes "바뀐 점1;바뀐 점2"`** (이미 빌드했으면 `-PublishOnly`): Nest 저장소(`..\nest`, 다르면 `NEST_REPO`)의
+  `tools\publish_release.py watcher`가 SSH(개발 PC 열쇠 `~/.ssh/nest_server`)로 설치 파일을 `_이름`으로 올림 → 서버 PC에서 해시 확인 → 진짜 이름 →
+  `latest.json`(`file`은 이름만) → 사무망 주소로 다시 읽어 판·해시·크기 확인. 예전 설치 파일은 안 지운다. **올리기 전에 사용자 허락** (NAS 때와 같다).
+- 다리 판(v3.5 한 번만): `build.ps1 -PublishOnly -Nas -Notes "…"` = 아래 예전 NAS 방식 그대로, 서버 PC에도 같은 판을 올린다(`-PublishOnly`만).
+  Watcher를 쓰는 PC가 한 곳뿐이면 NAS 대신 그 PC에서 v3.5 설치 마법사를 한 번 직접 실행해도 된다 (사용자와 정할 것).
+- 서버 PC에는 `설치 방법.txt`가 없다 — 새 PC 첫 설치는 `http://192.168.0.250:8100/releases/` 받는 곳 페이지에서 [설치 파일 받기].
+
+**예전 방식 (회사 NAS, v3.4까지 — `-Nas`)**
+- 회사 NAS(ipTIME ipDISK, **Z: 드라이브**)의 **`Z:\VOL1\releases\watcher\`**에 설치 파일을 올렸다. 같은 폴더가 사내 웹(Apache)으로 `http://192.168.0.220:8000/watcher/`에 공개된다.
+- **`build.ps1 -Publish -Nas -Notes "바뀐 점1;바뀐 점2"`가 전부 한다**: 설치 파일 복사 → NAS 쪽 해시 비교 → `latest.json` 쓰기(바뀐 점은 `;`로 나눔, 앱의 띠·업데이트 창에 나옴) → 사내 웹에서 다시 읽어 버전·해시 확인. 켜져 있는 v3.1 이상 앱은 30분 안에 알림을 띄운다(30번).
 - 함께 두는 `설치 방법.txt`(다른 PC 사용자용 안내문 — 처음 설치·매일 쓰기·기록 위치·📡·새 버전·지우기·안 될 때)는 NAS에만 있고 git에는 없다. v3.1부터 버전 표기 없이 써서 매번 고칠 필요는 없고, 동작이 바뀌면 고친다. faxit 것과 같은 형식(UTF-8 BOM 없음, CRLF).
 - 예전 버전 설치 파일은 지우지 않아도 된다(앱은 `latest.json`만 본다). Z:는 네트워크 드라이브라 가상 저장소(29번)와 상관없다. ipDISK 드라이브라 처음 접근할 때 `Test-Path`가 False로 나올 수 있다(2026-11-02, 다시 하면 True) — `build.ps1 -Publish`가 "열리지 않습니다"로 멈추면 한 번 더 해 볼 것.
 - `releases`에는 다른 사내 앱 폴더(touchpoint·specvault·faxit·wing·pando)와 `httpd.conf`·`_logs`·`Network Trashes Folder`도 있으니 **`watcher` 밖은 건드리지 말 것**.
@@ -255,6 +269,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1 -Publish -Notes "바뀐 점1;
 - 재부팅 후 자동 실행(실제 레지스트리), 절전 복귀 후 자동 재연결(v3.0 장비 스레드 구조에서).
 - 다른 PC에서 설치 마법사를 직접 눌러 설치.
 - **앱 안 업데이트의 📡·트레이 복원**: 업데이트 자체는 2026-11-02 확인(위 테스트 방법). 📡를 켠 채로, 트레이에 숨긴 채로 받았을 때 그대로 돌아오는지는 v3.4를 받을 때 확인 (2026-11-03 v3.3 앱의 📡가 켜져 있어 볼 수 있다).
+
+**v3.5 (2026-12-07, `main` — 빌드·배포 전)**: `VERSION = "v3.5"`, 배포 창구를 Nest 서버 PC로(`LATEST_URL`·확인 헤더·`build.ps1 -Publish`가 Nest 올리기 도구, `-Nas` = 다리 판).
+Nest 모의 서버로 `Updater("v3.4").check()`가 v3.5를 찾고 Nest 웹 PC 사용자에 'CNC Watcher v3.4 · 업데이트 전'이 뜨는 것까지 확인. 빌드·설치본 업데이트·실제 서버 PC는 아직.
+아래 '끊긴 가공' 고침(229321f)도 v3.5에 같이 들어간다.
 
 **다음 버전에 들어갈 것** (사용자 요청, 2026-11-03. 배포할 때 `main.py`의 `VERSION`을 올릴 것)
 - **끊긴 채 끝난 가공의 기록·늦은 완료 알림** (25번): `main`에 고쳐 두었고 NAS v3.4에는 없다. 11-03 아침에 잘못 남은 한 줄은 11-02 파일로 옮겨 `19:34:17→20:03:01, 정지 0`으로 고쳤다(실제 기록 폴더, 고치기 전 파일은 `백업\끊긴가공_수정전_2026-11-03\`).

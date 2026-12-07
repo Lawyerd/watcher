@@ -1,7 +1,9 @@
-"""[v3.1] 새 버전 확인·앱 안 업데이트 (회사 NAS).
+"""[v3.1] 새 버전 확인·앱 안 업데이트 — [v3.5] 배포 창구를 회사 NAS에서 Nest 서버 PC로.
 
-build.ps1 -Publish가 설치 파일과 latest.json을 NAS(Z:\\VOL1\\releases\\watcher)에 올리면, 앱은 켤 때와 30분마다
-사내 웹(LATEST_URL)을 읽어 지금보다 높은 버전이 있으면 화면(파란 띠)·트레이·토스트로 알린다.
+build.ps1 -Publish가 설치 파일과 latest.json을 Nest 서버 PC(C:/Nest/releases/watcher — Nest tools/publish_release.py, SSH)에
+올리면, 앱은 켤 때와 30분마다 사내 웹(LATEST_URL = http://192.168.0.250:8100/releases/watcher/latest.json)을 읽어
+지금보다 높은 버전이 있으면 화면(파란 띠)·트레이·토스트로 알린다. v3.4 이하는 NAS를 보므로 v3.5만 NAS에도 한 번 올린다.
+확인할 때 이 PC 이름·윈도우 사용자·지금 판을 헤더로 붙인다 → Nest 웹 [설정] PC 사용자에 'CNC Watcher v3.5' (2026-12-07 사용자 결정).
 [업데이트]를 누르면 설치 파일을 내려받아 해시를 확인하고, main이 화면 없이 설치(/VERYSILENT)를 띄운 뒤 종료한다.
 설치 마법사는 앱이 정상 종료할 때까지 기다렸다가 설치하고 앱을 다시 켠다 (installer/CNC_Watcher.iss의 /UPDATE).
 
@@ -26,13 +28,28 @@ from urllib.parse import urljoin
 
 logger = logging.getLogger(__name__)
 
-LATEST_URL = "http://192.168.0.220:8000/watcher/latest.json"
+LATEST_URL = "http://192.168.0.250:8100/releases/watcher/latest.json"   # Nest 서버 PC 배포 창구 (v3.5부터, 예전 NAS :8000)
 FIRST_CHECK_SEC = 20     # 켜자마자는 장비 연결이 먼저
 CHECK_SEC = 30 * 60
 TIMEOUT = 10
 DOWNLOAD_DIR = os.path.join(tempfile.gettempdir(), "CNCWatcherUpdate")
 # 사내 주소라 윈도우 프록시 설정을 타지 않게
 _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def identity_headers(version):
+    """확인하러 갈 때 붙이는 헤더 — Nest가 PC마다 판을 기억한다 (nest_client와 같은 퍼센트 인코딩)."""
+    import socket
+    import getpass
+    from urllib.parse import quote
+    pc = os.environ.get("COMPUTERNAME") or socket.gethostname()
+    try:
+        user = getpass.getuser()
+    except Exception:
+        user = os.environ.get("USERNAME", "")
+    return {"X-Nest-PC": quote(pc or "", safe=""), "X-Nest-User": quote(user or "", safe=""),
+            "X-Nest-App": "Watcher", "X-Nest-App-Version": quote(str(version), safe=""),
+            "User-Agent": f"CNC-Watcher/{version}"}
 
 
 def parse_version(v):
@@ -111,7 +128,8 @@ class Updater(threading.Thread):
 
     def check(self):
         try:
-            with _opener.open(self.url, timeout=TIMEOUT) as r:
+            req = urllib.request.Request(self.url, headers=identity_headers(self.version))
+            with _opener.open(req, timeout=TIMEOUT) as r:
                 info = json.loads(r.read(64 * 1024).decode("utf-8-sig"))
         except (OSError, ValueError) as e:
             if str(e) != self._last_fail:   # 사내망 밖 PC면 30분마다 실패하므로 같은 오류는 한 번만
@@ -157,7 +175,7 @@ class Updater(threading.Thread):
                     if total:
                         self.progress = min(99, got * 100 // total)
             if h.hexdigest().lower() != str(info["sha256"]).lower():
-                raise ValueError("내려받은 파일이 NAS의 원본과 다릅니다 (해시 불일치)")
+                raise ValueError("내려받은 파일이 서버의 원본과 다릅니다 (해시 불일치)")
             os.replace(part, path)
         except (OSError, ValueError) as e:
             logger.error(f"업데이트 내려받기 실패: {e}")
@@ -167,7 +185,7 @@ class Updater(threading.Thread):
                 pass
             with self._lock:
                 self.state = "error"
-                self.error = str(e) if isinstance(e, ValueError) else "NAS에서 설치 파일을 받지 못했습니다"
+                self.error = str(e) if isinstance(e, ValueError) else "서버에서 설치 파일을 받지 못했습니다"
             return
         self.progress = 100
         self.state = "installing"
